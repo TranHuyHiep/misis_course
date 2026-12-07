@@ -42,3 +42,49 @@ FIRST_WEEKDAY = 3
 #   1-е число месяца №8 в 2030 году — Дуник.
 # === КОНЕЦ ВАРИАНТА ===
 
+year = int(input("Введите год: "))
+
+is_leap = False
+if year % LEAP_A == 0:
+    is_leap = True
+    if year % LEAP_B == 0 and year % LEAP_C != 0:
+        is_leap = False
+
+if(is_leap):
+    print(f"Год {year} — високосный.")
+else:
+    print(f"Год {year} — не високосный.")
+
+num_of_year = sum(month[2] if is_leap else month[1] for month in MONTHS)
+print(f"В году {num_of_year} дней.")
+
+month = int(input("Введите номер месяца: "))
+if(month < 1 or month > len(MONTHS)):
+    print("Такого месяца нет.")
+else:
+    # Дни всех прошлых лет: от года 0 до year - 1
+    days_before_year = 0
+    for past_year in range(year):
+        past_is_leap = past_year % LEAP_A == 0
+        if past_year % LEAP_B == 0 and past_year % LEAP_C != 0:
+            past_is_leap = False
+        days_before_year += sum(m[2] if past_is_leap else m[1] for m in MONTHS)
+
+    # Дни прошедших месяцев этого года
+    sum_of_days = sum(m[2] if is_leap else m[1] for m in MONTHS[:month-1])
+
+    first_day_of_month = (FIRST_WEEKDAY + days_before_year + sum_of_days) % len(WEEKDAYS)
+    print(f"1-е число месяца №{month} в {year} году — {WEEKDAYS[first_day_of_month]}.")
+
+    # Календарь месяца
+    days_in_month = MONTHS[month-1][2] if is_leap else MONTHS[month-1][1]
+    width = max(len(name) for name in WEEKDAYS)
+    table_width = len(WEEKDAYS) * width + len(WEEKDAYS) - 1
+
+    print(f"{MONTHS[month-1][0].strip()} {year}".center(table_width).rstrip())
+    print(" ".join(f"{name:>{width}}" for name in WEEKDAYS))
+
+    cells = [""] * first_day_of_month + [str(day) for day in range(1, days_in_month + 1)]
+    for i in range(0, len(cells), len(WEEKDAYS)):
+        week = cells[i:i + len(WEEKDAYS)]
+        print(" ".join(f"{cell:>{width}}" for cell in week).rstrip())
