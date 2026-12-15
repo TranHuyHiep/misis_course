@@ -62,29 +62,34 @@ month = int(input("Введите номер месяца: "))
 if(month < 1 or month > len(MONTHS)):
     print("Такого месяца нет.")
 else:
-    # Дни всех прошлых лет: от года 0 до year - 1
-    days_before_year = 0
+    # Дни всех прошлых лет: от года 0 до year - 1 (toan bo nam truoc nam hien tai)
+    sum_days_before_year = 0
     for past_year in range(year):
         past_is_leap = past_year % LEAP_A == 0
         if past_year % LEAP_B == 0 and past_year % LEAP_C != 0:
             past_is_leap = False
-        days_before_year += sum(m[2] if past_is_leap else m[1] for m in MONTHS)
+        sum_days_before_year += sum(m[2] if past_is_leap else m[1] for m in MONTHS)
 
-    # Дни прошедших месяцев этого года
-    sum_of_days = sum(m[2] if is_leap else m[1] for m in MONTHS[:month-1])
+    # Дни прошедших месяцев этого года (toan bo thang truoc thang hien tai)
+    sum_days_before_month = sum(m[2] if is_leap else m[1] for m in MONTHS[:month-1])
 
-    first_day_of_month = (FIRST_WEEKDAY + days_before_year + sum_of_days) % len(WEEKDAYS)
+    first_day_of_month = (FIRST_WEEKDAY + sum_days_before_year + sum_days_before_month) % len(WEEKDAYS)
     print(f"1-е число месяца №{month} в {year} году — {WEEKDAYS[first_day_of_month]}.")
 
     # Календарь месяца
     days_in_month = MONTHS[month-1][2] if is_leap else MONTHS[month-1][1]
-    width = max(len(name) for name in WEEKDAYS)
-    table_width = len(WEEKDAYS) * width + len(WEEKDAYS) - 1
+    max_width_nameday = max(len(name) for name in WEEKDAYS)
+    table_width = len(WEEKDAYS) * max_width_nameday + (len(WEEKDAYS) - 1) # пробелы между днями недели (spaces between days of the week)
 
-    print(f"{MONTHS[month-1][0].strip()} {year}".center(table_width).rstrip())
-    print(" ".join(f"{name:>{width}}" for name in WEEKDAYS))
+    calender = f"{MONTHS[month-1][0].strip()} {year}".center(table_width)
+    calender += "\n" + " ".join(f"{name:>{max_width_nameday}}" for name in WEEKDAYS)
 
-    cells = [""] * first_day_of_month + [str(day) for day in range(1, days_in_month + 1)]
-    for i in range(0, len(cells), len(WEEKDAYS)):
-        week = cells[i:i + len(WEEKDAYS)]
-        print(" ".join(f"{cell:>{width}}" for cell in week).rstrip())
+    calender += "\n" + " " * (first_day_of_month * (max_width_nameday + 1)) # +1 — пробел между днями недели (the space between days of the week)
+    for day in range(1, days_in_month + 1):
+        calender += f"{day:>{max_width_nameday}}"
+        if (first_day_of_month + day) % len(WEEKDAYS) == 0:
+            calender += "\n"   
+        else:
+            calender += " "   
+
+    print(calender.rstrip())
