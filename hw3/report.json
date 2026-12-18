@@ -1,0 +1,114 @@
+{
+  "levels": {
+    "DEBUG": 504,
+    "INFO": 1122,
+    "WARNING": 296,
+    "ERROR": 63,
+    "CRITICAL": 3
+  },
+  "errors_by_hour_msk": {
+    "00": 2,
+    "01": 1,
+    "02": 1,
+    "03": 0,
+    "04": 17,
+    "05": 1,
+    "06": 1,
+    "07": 2,
+    "08": 4,
+    "09": 2,
+    "10": 1,
+    "11": 7,
+    "12": 2,
+    "13": 2,
+    "14": 3,
+    "15": 1,
+    "16": 2,
+    "17": 1,
+    "18": 2,
+    "19": 1,
+    "20": 4,
+    "21": 2,
+    "22": 2,
+    "23": 2
+  },
+  "top_errors": [
+    [
+      "Очередь заказов переполнена: <N> задач | ждём",
+      18
+    ],
+    [
+      "Ошибка записи в файл report_<N>.csv",
+      13
+    ],
+    [
+      "Пользователь <N> не найден",
+      10
+    ],
+    [
+      "Таймаут <N> мс при запросе к складу",
+      7
+    ],
+    [
+      "Connection refused by <N>.<N>.<N>.<N>:<N>",
+      4
+    ]
+  ],
+  "longest_gap": {
+    "start": "2026-10-25T04:21:30+03:00",
+    "end": "2026-10-25T04:49:54+03:00",
+    "seconds": 1704
+  },
+  "bad_lines": [
+    {
+      "file": "cache.log",
+      "line_no": 430,
+      "reason": "неизвестный уровень 'WARN'"
+    },
+    {
+      "file": "cache.log",
+      "line_no": 548,
+      "reason": "day is out of range for month"
+    },
+    {
+      "file": "orders.log",
+      "line_no": 151,
+      "reason": "неизвестный уровень 'error'"
+    },
+    {
+      "file": "orders.log",
+      "line_no": 167,
+      "reason": "hour must be in 0..23"
+    },
+    {
+      "file": "orders.log",
+      "line_no": 343,
+      "reason": "day is out of range for month"
+    },
+    {
+      "file": "payments.log",
+      "line_no": 208,
+      "reason": "ожидалось 3 части, а получено 2"
+    },
+    {
+      "file": "payments.log",
+      "line_no": 289,
+      "reason": "неизвестный уровень 'DEBUG2026-10-24T23:49:26+00:00'"
+    },
+    {
+      "file": "payments.log",
+      "line_no": 337,
+      "reason": "неизвестный уровень 'W2026-10-25T02:58:26+00:00'"
+    },
+    {
+      "file": "storage.log",
+      "line_no": 42,
+      "reason": "ожидалось 3 части, а получено 1"
+    },
+    {
+      "file": "storage.log",
+      "line_no": 500,
+      "reason": "неизвестный уровень 'Error'"
+    }
+  ]
+}

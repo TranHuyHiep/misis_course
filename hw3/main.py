@@ -15,6 +15,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import re
+import json
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -76,12 +77,12 @@ for log_file in sorted(LOGS_DIR.glob("*.log")):
 
 records.sort()
 
-#count levels        
+# 4. count levels        
 levels = {level: 0 for level in LEVELS}
 for _, _, level, _ in records:
     levels[level] += 1
 
-#count errors by hour in Moscow time
+# 5. count errors by hour in Moscow time
 MOSCOW = ZoneInfo("Europe/Moscow")
 
 errors_by_hour_msk = {f"{hour:02d}": 0 for hour in range(24)}
@@ -90,7 +91,7 @@ for moment, _, level, _ in records:
         hour_moscow = moment.astimezone(MOSCOW).hour
         errors_by_hour_msk[f"{hour_moscow:02d}"] += 1
 
-#top 5 error
+# 6. top 5 errors
 error_counts = {}
 for _, _, level, message in records:
     if level == "ERROR":
@@ -100,7 +101,7 @@ for _, _, level, message in records:
 ranked = sorted(error_counts.items(), key=lambda x: (-x[1], x[0]))
 top_errors = [[pattern, count] for pattern, count in ranked[:5]]
 
-#longest gap between logs
+# 7. longest gap between logs
 longest_gap_seconds = -1
 longest_gap = gap_start = gap_end = None
 
@@ -119,3 +120,19 @@ if(gap_start is not None):
         "end": gap_end.astimezone(MOSCOW).isoformat(),
         "seconds": longest_gap_seconds
     }
+
+# 8. write to json
+report = {
+    "levels": levels,
+    "errors_by_hour_msk": errors_by_hour_msk,
+    "top_errors": top_errors,
+    "longest_gap": longest_gap,
+    "bad_lines": bad_lines,
+}
+
+REPORT_JSON = BASE_DIR / "report.json"
+
+REPORT_JSON.write_text(
+    json.dumps(report, ensure_ascii=False, indent=2),
+    encoding="utf-8",
+)
