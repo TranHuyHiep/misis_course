@@ -12,7 +12,9 @@ SERVER_TIMEZONES = {
 # === КОНЕЦ ВАРИАНТА ===
 
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+import re
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -39,11 +41,21 @@ def parse_line(line):
 
     return moment, level, message
 
+# 3. Местное время без пояса -> время с поясом (с учётом двойного часа)
+def localize(moment, zone, previous, fold):
+    if previous is not None and moment < previous:
+        fold = 1  # время пошло назад — второй проход двойного часа
+    return moment.replace(tzinfo=zone, fold=fold), moment, fold
+
 records = []    # нормальные строки
 bad_lines = []  # битые строки
 
 for log_file in sorted(LOGS_DIR.glob("*.log")):
     logs = read_log(log_file).splitlines()
+    
+    zone = ZoneInfo(SERVER_TIMEZONES[log_file.stem])  # часовой пояс сервера
+    previous = None  # предыдущая строка
+    fold = 0         # 1 — второй проход двойного часа
 
     for line_no, line in enumerate(logs, start=1):
         line = line.strip()
@@ -52,8 +64,58 @@ for log_file in sorted(LOGS_DIR.glob("*.log")):
 
         try:
             moment, level, message = parse_line(line)
-            records.append((log_file.stem, moment, level, message))
+
+            if moment.tzinfo is None:
+                moment, previous, fold = localize(moment, zone, previous, fold)
+
+            records.append((moment.astimezone(timezone.utc), log_file.stem, level, message))
+
         except ValueError as e:
             bad_lines.append({"file": log_file.name, "line_no": line_no, "reason": str(e)})
+            continue
 
-print(len(records), len(bad_lines))
+records.sort()
+
+#count levels        
+levels = {level: 0 for level in LEVELS}
+for _, _, level, _ in records:
+    levels[level] += 1
+
+#count errors by hour in Moscow time
+MOSCOW = ZoneInfo("Europe/Moscow")
+
+errors_by_hour_msk = {f"{hour:02d}": 0 for hour in range(24)}
+for moment, _, level, _ in records:
+    if level == "ERROR":
+        hour_moscow = moment.astimezone(MOSCOW).hour
+        errors_by_hour_msk[f"{hour_moscow:02d}"] += 1
+
+#top 5 error
+error_counts = {}
+for _, _, level, message in records:
+    if level == "ERROR":
+        pattern = re.sub(r"\d+", "<N>", message)  # заменяем числа на <N>
+        error_counts[pattern] = error_counts.get(pattern, 0) + 1
+
+ranked = sorted(error_counts.items(), key=lambda x: (-x[1], x[0]))
+top_errors = [[pattern, count] for pattern, count in ranked[:5]]
+
+#longest gap between logs
+longest_gap_seconds = -1
+longest_gap = gap_start = gap_end = None
+
+for i in range(len(records) - 1):
+    before = records[i][0]
+    after = records[i + 1][0]
+    gap = int((after - before).total_seconds())
+    if gap > longest_gap_seconds:
+        longest_gap_seconds = gap
+        gap_start = before
+        gap_end = after
+
+if(gap_start is not None):
+    longest_gap = {
+        "start": gap_start.astimezone(MOSCOW).isoformat(),
+        "end": gap_end.astimezone(MOSCOW).isoformat(),
+        "seconds": longest_gap_seconds
+    }
