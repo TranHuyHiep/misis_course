@@ -136,3 +136,52 @@ REPORT_JSON.write_text(
     json.dumps(report, ensure_ascii=False, indent=2),
     encoding="utf-8",
 )
+
+#9. print report
+#9.1. outage
+if longest_gap is not None:
+    minutes, seconds = divmod(longest_gap["seconds"], 60)
+    outage = (f"с {longest_gap['start']} по {longest_gap['end']}\n"
+              f"({minutes} мин {seconds} с) ни один сервер не писал в лог.")
+else:
+    outage = "не определён (в логах меньше двух строк)."
+
+#9.2. peak hour
+peak_hour = max(errors_by_hour_msk, key=errors_by_hour_msk.get)
+
+#9.3. critical events
+critical_text = "\n".join(
+    f"  {moment.astimezone(MOSCOW):%d.%m %H:%M:%S}  {server:<9} {message}"
+    for moment, server, level, message in records
+    if level == "CRITICAL"
+) or "  нет"
+
+#9.4. top errors
+errors_text = "\n".join(f"  {count:>3}  {pattern}" for pattern, count in top_errors)
+
+#9.5. levels
+levels_text = "\n".join(f"  {level:<9} {count}" for level, count in levels.items())
+
+#9.6. bad lines
+bad_text = "\n".join(f"  {b['file']}:{b['line_no']}  {b['reason']}" for b in bad_lines)
+
+text = f"""ОТЧЁТ ПО ЛОГАМ (время московское)
+
+Сбой, вероятно: {outage}
+Больше всего ошибок в {peak_hour}:00 — {errors_by_hour_msk[peak_hour]}.
+
+Критические события:
+{critical_text}
+
+Топ ошибок:
+{errors_text}
+
+Строк по уровням:
+{levels_text}
+
+Нераспознанных строк: {len(bad_lines)}
+{bad_text}
+"""
+
+REPORT_TXT = BASE_DIR / "report.txt"
+REPORT_TXT.write_text(text, encoding="utf-8")
