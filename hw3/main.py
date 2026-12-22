@@ -20,7 +20,6 @@ import json
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 MOSCOW = ZoneInfo("Europe/Moscow")
 BASE_DIR = Path(__file__).resolve().parent  # hw3 folder
-LOGS_DIR = BASE_DIR / "logs"
 
 def read_log(path: Path) -> str:
     try:
@@ -47,7 +46,7 @@ def load_logs():
     records = []
     bad_lines = []
 
-    for log_file in sorted(LOGS_DIR.glob("*.log")):
+    for log_file in sorted((BASE_DIR / "logs").glob("*.log")):
         logs = read_log(log_file).splitlines()
         zone = ZoneInfo(SERVER_TIMEZONES[log_file.stem])  # server's time zone
         previous = None  # previous local time
@@ -57,48 +56,40 @@ def load_logs():
         for line in logs:
             line_no += 1
             line = line.strip()
-            if not line: 
+            if not line:
                 continue   # empty line
 
             try:
                 moment, level, message = parse_line(line)
-
-                if moment.tzinfo is None:
-                    if previous is not None and moment < previous:
-                        fold = 1  # time went backwards: second pass of the repeated hour
-                    previous = moment
-                    moment = moment.replace(tzinfo=zone, fold=fold)
-
-                records.append((moment.astimezone(timezone.utc), log_file.stem, level, message))
-
             except ValueError as e:
                 bad_lines.append({"file": log_file.name, "line_no": line_no, "reason": str(e)})
                 continue
+            
+            #for cache.log and storage.log not have timezone
+            if moment.tzinfo is None: 
+                if previous is not None and moment < previous:
+                    fold = 1  # time went backwards: second pass of the repeated hour
+                previous = moment
+                moment = moment.replace(tzinfo=zone, fold=fold)
+
+            records.append((moment.astimezone(timezone.utc), log_file.stem, level, message))
     records.sort()
     return records, bad_lines
 
 # 2. analyse logs
 def analyse_logs(records, bad_lines):
-    # count levels
     levels = {level: 0 for level in LEVELS}
-    for _, _, level, _ in records:
-        levels[level] += 1
-
-    # errors by hour (Moscow time)
     errors_by_hour_msk = {f"{hour:02d}": 0 for hour in range(24)}
-    for moment, _, level, _ in records:
-        if level == "ERROR":
-            hour_moscow = moment.astimezone(MOSCOW).hour
-            errors_by_hour_msk[f"{hour_moscow:02d}"] += 1
-
-    # top 5 errors
     error_counts = {}
-    for _, _, level, message in records:
-        if level == "ERROR":
-            pattern = re.sub(r"\d+", "<N>", message)  # replace numbers with <N>
-            error_counts[pattern] = error_counts.get(pattern, 0) + 1
 
-    ranked = sorted(error_counts.items(), key=lambda x: (-x[1], x[0]))
+    for moment, _, level, message in records:
+        levels[level] += 1      # count levels
+        if level == "ERROR":
+            errors_by_hour_msk[f"{moment.astimezone(MOSCOW):%H}"] += 1     #errors by hour (Moscow time) 
+            pattern = re.sub(r"\d+", "<N>", message)
+            error_counts[pattern] = error_counts.get(pattern, 0) + 1       #for top 5 error
+
+    ranked = sorted(error_counts.items(), key=lambda x: (-x[1], x[0])) #("Timeout", 7), ("Disk full", 18)
     top_errors = [[pattern, count] for pattern, count in ranked[:5]]
 
     # longest gap
@@ -140,11 +131,8 @@ def write_report(report, records):
         encoding="utf-8",
     )
 
-    levels = report["levels"]
     errors_by_hour_msk = report["errors_by_hour_msk"]
-    top_errors = report["top_errors"]
     longest_gap = report["longest_gap"]
-    bad_lines = report["bad_lines"]
 
     # outage
     if longest_gap is not None:
@@ -175,9 +163,9 @@ def write_report(report, records):
             critical.append(f"{time}  {server:<9} {message}")
 
     # rows for the other sections
-    error_rows = [f"{count:>3}  {pattern}" for pattern, count in top_errors]
-    level_rows = [f"{level:<9} {count}" for level, count in levels.items()]
-    bad_rows = [f"{b['file']}:{b['line_no']}  {b['reason']}" for b in bad_lines]
+    error_rows = [f"{count:>3}  {pattern}" for pattern, count in report["top_errors"]]
+    level_rows = [f"{level:<9} {count}" for level, count in report["levels"].items()]
+    bad_rows = [f"{b['file']}:{b['line_no']}  {b['reason']}" for b in report["bad_lines"]]
 
     sections = [
         f"ОТЧЁТ ПО ЛОГАМ (время московское)\nПериод логов: {period}",
