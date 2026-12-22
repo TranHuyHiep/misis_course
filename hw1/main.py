@@ -42,54 +42,59 @@ FIRST_WEEKDAY = 3
 #   1-е число месяца №8 в 2030 году — Дуник.
 # === КОНЕЦ ВАРИАНТА ===
 
+def is_leap (year: int) -> bool:
+    if year % LEAP_A == 0:
+        if year % LEAP_B == 0 and year % LEAP_C != 0: return False
+        return True
+    return False
+
+def days_in_month(year: int, month: int) -> int:
+    is_leap_year = is_leap(year)
+    return MONTHS[month - 1][2] if is_leap_year else MONTHS[month - 1][1]
+
+def days_in_year(year: int) -> int:
+    is_leap_year = is_leap(year)
+    return sum(month[2] if is_leap_year else month[1] for month in MONTHS)
+
+def first_weekday(year: int, month: int) -> int:
+    total_days = 0
+    for y in range(year): total_days += days_in_year(y)
+    for m in range(1, month): total_days += days_in_month(year, m)
+    return (FIRST_WEEKDAY + total_days) % len(WEEKDAYS)
+
+def print_calendar(year: int, month: int) -> None:
+    week_length = len(WEEKDAYS)
+    width = max(len(name) for name in WEEKDAYS)
+
+    title = f"{MONTHS[month - 1][0].strip()} {year}"
+    print(title.center(week_length * width).rstrip())
+
+    for name in WEEKDAYS:
+        print(f"{name:>{width}}", end=" ")
+    print()
+
+    offset = first_weekday(year, month)      # number of day empty
+    for i in range(offset):
+        print(" " * width, end=" ")
+
+    for day in range(1, days_in_month(year, month) + 1):
+        print(f"{day:>{width}}", end=" ")
+        if (offset + day) % week_length == 0:
+            print()
+            
+    print()
+
 year = int(input("Введите год: "))
+month = int(input("Введите номер месяца: "))
 
-is_leap = False
-if year % LEAP_A == 0:
-    is_leap = True
-    if year % LEAP_B == 0 and year % LEAP_C != 0:
-        is_leap = False
-
-if(is_leap):
+if is_leap(year): 
     print(f"Год {year} — високосный.")
-else:
+else: 
     print(f"Год {year} — не високосный.")
 
-num_of_year = sum(month[2] if is_leap else month[1] for month in MONTHS)
-print(f"В году {num_of_year} дней.")
+print(f"В году {days_in_year(year)} дней.")
 
-month = int(input("Введите номер месяца: "))
-if(month < 1 or month > len(MONTHS)):
+if 1 <= month <= len(MONTHS): 
+    print_calendar(year, month)
+else: 
     print("Такого месяца нет.")
-else:
-    # Дни всех прошлых лет: от года 0 до year - 1 (toan bo nam truoc nam hien tai)
-    sum_days_before_year = 0
-    for past_year in range(year):
-        past_is_leap = past_year % LEAP_A == 0
-        if past_year % LEAP_B == 0 and past_year % LEAP_C != 0:
-            past_is_leap = False
-        sum_days_before_year += sum(m[2] if past_is_leap else m[1] for m in MONTHS)
-
-    # Дни прошедших месяцев этого года (toan bo thang truoc thang hien tai)
-    sum_days_before_month = sum(m[2] if is_leap else m[1] for m in MONTHS[:month-1])
-
-    first_day_of_month = (FIRST_WEEKDAY + sum_days_before_year + sum_days_before_month) % len(WEEKDAYS)
-    print(f"1-е число месяца №{month} в {year} году — {WEEKDAYS[first_day_of_month]}.")
-
-    # Календарь месяца
-    days_in_month = MONTHS[month-1][2] if is_leap else MONTHS[month-1][1]
-    max_width_nameday = max(len(name) for name in WEEKDAYS)
-    table_width = len(WEEKDAYS) * max_width_nameday + (len(WEEKDAYS) - 1) # пробелы между днями недели (spaces between days of the week)
-
-    calender = f"{MONTHS[month-1][0].strip()} {year}".center(table_width)
-    calender += "\n" + " ".join(f"{name:>{max_width_nameday}}" for name in WEEKDAYS)
-
-    calender += "\n" + " " * (first_day_of_month * (max_width_nameday + 1)) # +1 — пробел между днями недели (the space between days of the week)
-    for day in range(1, days_in_month + 1):
-        calender += f"{day:>{max_width_nameday}}"
-        if (first_day_of_month + day) % len(WEEKDAYS) == 0:
-            calender += "\n"   
-        else:
-            calender += " "   
-
-    print(calender.rstrip())
