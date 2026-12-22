@@ -35,105 +35,109 @@ ALIASES = {
 }
 # === КОНЕЦ ВАРИАНТА ===
 
-people = set(ALIASES.values())  # все люди, которых мы 
-expenses = set()  # множество трат (дубли отбрасываются сами), которые мы будем парсить из LOG
+people = set(ALIASES.values()) 
 
-for line in LOG.strip().splitlines():
-    first_word = line.split()[0].lower().strip(":—")
-    payer = ALIASES[first_word]  # кто заплатил
+def find_names(text):
+    names = set()
+    for word in text.lower().replace(",", " ").split():
+        if word in ALIASES:
+            names.add(ALIASES[word])
+    return names
 
+def parse_participants(line):
     if "на всех" in line:
-        participants = people  # все люди
-    else:
-        # берём только часть строки с именами участников
-        if "все кроме" in line:
-            names_text = line.split("все кроме")[1]
-        else:
-            names_text = line.split(", на ")[1]
+        return people
 
-        participants = set()
-        for word in names_text.lower().replace(", ", " ").split():
-            if word in ALIASES:
-                participants.add(ALIASES[word])
+    if "все кроме" in line:
+        excluded = find_names(line.split("все кроме")[1])
+        return people - excluded
 
-        if "все кроме" in line:
-            participants = people - participants  # исключаем участников
+    return find_names(line.split(", на ")[1])
 
-    # ищем сумму траты
+def parse_amount(line):
     number = ""
     for char in line:
         if char.isdigit() or char == '.':
             number += char
+    return round(float(number.strip(".")) * 100)
 
-    if "." not in number:
-        number += ".00"  # добавляем копейки, если их нет
-    amount = int(number.replace(".", ""))  # сумма в копейках
-
-    # на что потратили
+def parse_item(line):
     if " за " in line:
-        item = line.split(" за ")[1].split(",")[0]
-    elif ":" in line:
-        item = ""
-        for char in line.split(":")[1]:
-            if char.isdigit():
-                break
-            item += char
-        item = item.strip()
-    else:
-        item = line.split(", ")[1]
+        return line.split(" за ")[1].split(",")[0]
+    if ":" not in line:
+        return line.split(", ")[1]
 
-    # добавляем трату в список
-    expenses.add((payer, frozenset(participants), amount, item))
+    item = ""
+    for char in line.split(":")[1]:
+        if char.isdigit():
+            break
+        item += char
+    return item.strip()
 
-balances = {person: 0 for person in people}  # словарь балансов (в копейках)
-for payer, participants, amount, item in expenses:
-    balances[payer] += amount  # добавляем сумму к балансу плательщика
+def parse_log(log: str) -> set:
+    expenses = set()  # множество трат (payer, participants, amount, item)
 
-    share = amount // len(participants)  # делим сумму на количество участников
-    extra = amount % len(participants)  # остаток от деления (копейки)
+    for line in log.strip().splitlines():
+        payer = ALIASES[line.split()[0].lower().strip(":—")]  # кто заплатил
+        participants = parse_participants(line)  
+        amount = parse_amount(line) 
+        item = parse_item(line)  
+        expenses.add((payer, frozenset(participants), amount, item))
 
-    for participant in sorted(participants):
-        balances[participant] -= share  # вычитаем долю участника из его баланса
-        if extra > 0:
-            balances[participant] -= 1  # вычитаем по одной копейке из остатка
-            extra -= 1
+    return expenses
 
-# выводим балансы в рублях с двумя знаками после запятой
+def count_balances(expenses: set) -> dict:
+    balances = {person: 0 for person in people}  
+
+    for payer, participants, amount, _ in expenses:
+        balances[payer] += amount 
+
+        share = amount // len(participants)  
+        extra = amount % len(participants)  
+
+        for person in sorted(participants):
+            balances[person] -= share  
+            if extra > 0:
+                balances[person] -= 1 
+                extra -= 1
+
+    return balances
+
+def make_transfers(balances: dict) -> list:
+    rest = dict(balances) # persion → balance
+    transfers = []  
+
+    while any(value > 0 for value in rest.values()): # dict_values([-600, -400, 1000])
+        debtor = min(sorted(rest), key=rest.get) 
+        creditor = max(sorted(rest), key=rest.get) 
+        transfer_amount = min(-rest[debtor], rest[creditor])
+
+        rest[debtor] += transfer_amount 
+        rest[creditor] -= transfer_amount  
+        transfers.append((debtor, creditor, transfer_amount))
+
+    return transfers
+
+def print_names(title, names):
+    print(f"\n{title}:")
+    for name in sorted(names):
+        print(name)
+
+expenses = parse_log(LOG)
+balances = count_balances(expenses)
+
 for person in sorted(balances):
-    balance_rub = balances[person] / 100  # переводим копейки в рубли
-    print(f"{person}: {balance_rub:.2f} ₽")
+    print(f"{person}: {balances[person] / 100:.2f} ₽")
 
-# Кто ни разу не платил
 payers = set()
-for payer, _, _, _ in expenses:
+everywhere = set(people)
+for payer, participants, _, _ in expenses:
     payers.add(payer)
+    everywhere = everywhere.intersection(participants)
 
-never_paid = people - payers
-print("\nКто ни разу не платил:")
-for person in sorted(never_paid):
-    print(person)
+print_names("Кто ни разу не платил", people - payers)
+print_names("Кто участвовал во всех тратах", everywhere)
 
-# Кто участвовал во всех тратах
-participants_in_all = set(people)
-for _, participants, _, _ in expenses:
-    participants_in_all &= participants  # пересечение множеств участников
-print("\nКто участвовал во всех тратах:")
-for person in sorted(participants_in_all):
-    print(person)
-
-#Переводы:
-rest = dict(balances)  # копируем словарь балансов
-transfers = []  # список переводов (кто кому сколько должен)
-while any(value > 0 for value in rest.values()):
-    debtor = min(sorted(rest), key=rest.get)  # человек с наименьшим балансом (должник)
-    creditor = max(sorted(rest), key=rest.get)  # человек с наибольшим балансом (кредитор)
-    transfer_amount = min(-rest[debtor], rest[creditor])  # сумма перевода 
-
-    rest[debtor] += transfer_amount 
-    rest[creditor] -= transfer_amount  
-    transfers.append((debtor, creditor, transfer_amount))
-
-# выводим список переводов
 print("\nПереводы:")
-for debtor, creditor, amount in sorted(transfers):
+for debtor, creditor, amount in sorted(make_transfers(balances)):
     print(f"{debtor} → {creditor}: {amount / 100:.2f} ₽")
